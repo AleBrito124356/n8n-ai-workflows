@@ -1,0 +1,16 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node (if you extend the repo with JS tooling)
+node_modules/
+dist/
+
+# Local scratch
+results/
+*.log

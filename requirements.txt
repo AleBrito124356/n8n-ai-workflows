@@ -1,0 +1,5 @@
+# Helper scripts only — n8n itself needs none of this.
+# scripts/import_workflows.py pushes all templates into an n8n instance via its REST API.
+# scripts/validate_workflows.py sanity-checks every workflow.json before you import.
+requests>=2.31.0
+python-dotenv>=1.0.0

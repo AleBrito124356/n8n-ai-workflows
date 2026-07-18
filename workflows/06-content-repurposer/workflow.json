@@ -1,0 +1,248 @@
+{
+  "name": "06 - Content Repurposer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repurpose",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000001",
+      "name": "Article Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-880, 0],
+      "webhookId": "f6a06a60-6606-4e06-9a06-0000000000ff"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f6a06a60-6606-4e06-9a06-000000000011",
+              "name": "title",
+              "value": "={{ $json.body.title || 'Untitled' }}",
+              "type": "string"
+            },
+            {
+              "id": "f6a06a60-6606-4e06-9a06-000000000012",
+              "name": "article",
+              "value": "={{ ($json.body.article || '').slice(0, 12000) }}",
+              "type": "string"
+            },
+            {
+              "id": "f6a06a60-6606-4e06-9a06-000000000013",
+              "name": "audience",
+              "value": "={{ $json.body.audience || 'software developers and tech founders' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000002",
+      "name": "Extract Article",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-660, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"meta/llama-3.3-70b-instruct\",\n  \"temperature\": 0.7,\n  \"max_tokens\": 600,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You turn long-form articles into LinkedIn posts.\\nRules:\\n- 120 to 220 words.\\n- The first line must work on its own before the 'see more' fold: a concrete claim, number, or contrarian take from the article. No clickbait.\\n- Short paragraphs, one idea each. Line breaks between paragraphs.\\n- Practitioner voice, first person. At most 2 emoji total.\\n- At most 3 hashtags, only at the end.\\n- End with one genuine question that invites comments.\\nReturn the post text only, nothing else.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify('Audience: ' + $json.audience + '\\n\\nTitle: ' + $json.title + '\\n\\nArticle:\\n' + $json.article) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000003",
+      "name": "LinkedIn Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-400, -180],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "NVIDIA NIM Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"meta/llama-3.3-70b-instruct\",\n  \"temperature\": 0.7,\n  \"max_tokens\": 800,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You turn articles into X (Twitter) threads.\\nRules:\\n- 5 to 8 tweets, each under 260 characters.\\n- Tweet 1 is the hook: lead with the most surprising concrete fact or number from the article. Never announce 'a thread'.\\n- One idea per tweet, plain language, no jargon the audience would not use themselves.\\n- No hashtags except optionally one in the final tweet.\\n- The final tweet states the single takeaway.\\n- Separate tweets with a line containing only --- (three dashes).\\nReturn the tweets only, nothing else.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify('Audience: ' + $json.audience + '\\n\\nTitle: ' + $json.title + '\\n\\nArticle:\\n' + $json.article) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000004",
+      "name": "X Thread",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-400, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "NVIDIA NIM Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://integrate.api.nvidia.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"meta/llama-3.3-70b-instruct\",\n  \"temperature\": 0.6,\n  \"max_tokens\": 300,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You write newsletter blurbs that tease an article.\\nRules:\\n- 40 to 70 words for the blurb.\\n- The blurb states the article's single most useful insight and ends with a concrete reason to click through — what the reader will be able to do after reading.\\n- Output format, exactly:\\nSubject: <one subject line under 55 characters>\\n\\n<blurb>\\nReturn nothing else.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify('Audience: ' + $json.audience + '\\n\\nTitle: ' + $json.title + '\\n\\nArticle:\\n' + $json.article) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000005",
+      "name": "Newsletter Blurb",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-400, 180],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "NVIDIA NIM Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000006",
+      "name": "Merge Formats",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [-140, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst pick = (i) => {\n  const j = items[i] && items[i].json;\n  return j && j.choices && j.choices[0] ? j.choices[0].message.content.trim() : '';\n};\n\nconst linkedin = pick(0);\nconst thread = pick(1);\nconst newsletter = pick(2);\n\nconst tweets = thread\n  .split(/\\n?---\\n?/)\n  .map((t) => t.trim())\n  .filter(Boolean);\n\nlet subject = '';\nlet blurb = newsletter;\nconst subjectMatch = newsletter.match(/^Subject:\\s*(.+)$/m);\nif (subjectMatch) {\n  subject = subjectMatch[1].trim();\n  blurb = newsletter.replace(/^Subject:.*$/m, '').trim();\n}\n\nreturn [\n  {\n    json: {\n      source_title: $('Extract Article').first().json.title,\n      linkedin_post: linkedin,\n      x_thread: tweets,\n      newsletter: { subject, blurb },\n    },\n  },\n];"
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000007",
+      "name": "Package Outputs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [80, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "id": "f6a06a60-6606-4e06-9a06-000000000008",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [300, 0]
+    }
+  ],
+  "connections": {
+    "Article Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Article": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn Post",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "X Thread",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Newsletter Blurb",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn Post": {
+      "main": [
+        [
+          {
+            "node": "Merge Formats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "X Thread": {
+      "main": [
+        [
+          {
+            "node": "Merge Formats",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Newsletter Blurb": {
+      "main": [
+        [
+          {
+            "node": "Merge Formats",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Formats": {
+      "main": [
+        [
+          {
+            "node": "Package Outputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Package Outputs": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "placeholder"
+  }
+}
